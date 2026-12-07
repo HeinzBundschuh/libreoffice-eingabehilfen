@@ -49,7 +49,7 @@ UNO modules that come with LibreOffice.
 
 ## Installation
 
-1. Download [`Eingabehilfen.oxt`](Eingabehilfen.oxt).
+1. Download `Eingabehilfen.oxt` from the [latest release](https://github.com/HeinzBundschuh/libreoffice-eingabehilfen/releases/latest).
 2. In LibreOffice: **Tools › Extension Manager › Add…** and select the file.
 3. Restart LibreOffice.
 
@@ -85,7 +85,7 @@ Erweiterung für LibreOffice Calc, die die Dateneingabe beschleunigt:
   (`von der leyen` → `von der Leyen`, `McDonald` bleibt) und Leerzeichen-Korrektur; die Auswahlliste
   zeigt nur die Einträge dieses Bereichs.
 
-Installation: **Extras › Extension Manager › Hinzufügen…** → `Eingabehilfen.oxt` → LibreOffice neu starten.
+Installation: `Eingabehilfen.oxt` aus dem [aktuellen Release](https://github.com/HeinzBundschuh/libreoffice-eingabehilfen/releases/latest) herunterladen → **Extras › Extension Manager › Hinzufügen…** → LibreOffice neu starten.
 
 ## License
 
