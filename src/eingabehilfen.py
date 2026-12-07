@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """
 Eingabehilfen - LibreOffice-Erweiterung fuer Calc
-(nach dem Vorbild der Eingabefelder in CardBook)
 
 In jeder Calc-Datei:
   * Textumstellung: wird in einer Zelle ein Wort verschoben (Maus oder Ausschneiden/
@@ -75,7 +74,7 @@ def leerzeichen(text):
 
 def verschiebung_reparieren(alt, neu):
     """Wurde ein ganzes Wort innerhalb der Zelle verschoben, bekommt es
-    Leerzeichen zu seinen Nachbarn (wie in CardBook)."""
+    Leerzeichen zu seinen Nachbarn."""
     if not alt or alt == neu or sorted(alt.replace(" ", "")) != sorted(neu.replace(" ", "")):
         return neu
     ops = difflib.SequenceMatcher(None, alt, neu, autojunk=False).get_opcodes()

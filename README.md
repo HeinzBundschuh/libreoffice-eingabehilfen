@@ -75,7 +75,7 @@ The whole logic is in [`src/eingabehilfen.py`](src/eingabehilfen.py).
 
 ## Deutsch
 
-Erweiterung für LibreOffice Calc nach dem Vorbild der Eingabefelder von CardBook:
+Erweiterung für LibreOffice Calc, die die Dateneingabe beschleunigt:
 
 - **Textumstellung:** In einer Zelle verschobene Wörter bekommen automatisch Leerzeichen
   (`9 Am Graben` → „9“ ans Ende ziehen → `Am Graben 9`).
