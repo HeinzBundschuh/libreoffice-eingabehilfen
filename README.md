@@ -1,7 +1,6 @@
 # Eingabehilfen für LibreOffice Calc
 
-A LibreOffice extension that makes typing data into **Calc** faster – inspired by the input fields
-of the Thunderbird address book add-on CardBook. Once installed, it works in **every** spreadsheet,
+A LibreOffice extension that makes typing data into **Calc** faster. Once installed, it works in **every** spreadsheet,
 without macros inside the documents and without the macro security prompt.
 
 *Deutsche Kurzbeschreibung weiter unten.*
