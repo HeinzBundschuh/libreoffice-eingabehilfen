@@ -1,0 +1,6 @@
+Eingabehilfen für LibreOffice Calc (nach dem Vorbild von CardBook):
+- Textumstellung: verschobene Wörter bekommen automatisch Leerzeichen ("9 Am Graben" -> "Am Graben 9")
+- Rechtsklick -> "Eingaben vertauschen" (zwei Zellen mit Strg+Klick markieren)
+- Rechtsklick -> "Auswahlliste (alle Einträge)..." mit allen Texten des Blatts
+- Rechtsklick -> "Als Eingabebereich festlegen": dort zusätzlich große Anfangsbuchstaben
+  ("von der leyen" -> "von der Leyen", "McDonald" bleibt) und Leerzeichen-Korrektur.
