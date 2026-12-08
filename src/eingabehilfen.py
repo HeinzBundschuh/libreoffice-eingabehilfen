@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Eingabehilfen - LibreOffice-Erweiterung fuer Calc
+Eingabehilfen - LibreOffice-Erweiterung fuer Calc und Writer
 
 In jeder Calc-Datei:
   * Textumstellung: wird in einer Zelle ein Wort verschoben (Maus oder Ausschneiden/
@@ -14,6 +14,12 @@ Zusaetzlich in Eingabebereichen (Rechtsklick -> "Als Eingabebereich festlegen"):
     "von der leyen" -> "von der Leyen", "McDonald" bleibt.
   * Leerzeichen aufraeumen: "Graben9" -> "Graben 9", doppelte Leerzeichen weg.
   * Die Auswahlliste zeigt nur die Eintraege dieses Bereichs.
+In jedem Writer-Dokument:
+  * Textumstellung: ein innerhalb eines Absatzes verschobenes Wort bekommt immer
+    genau ein Leerzeichen zu seinen Nachbarn - auch am Absatzanfang und -ende und
+    egal, wie es markiert wurde ("9 Am Graben" -> "Am Graben 9").
+  * Rechtsklick auf markierten Text -> "Namen grossschreiben".
+
 Eingabebereiche sind benannte Bereiche "Eingabebereich_1", "Eingabebereich_2" ...
 (sichtbar unter Blatt -> Benannte Bereiche -> Verwalten) und wandern beim Einfuegen
 von Zeilen/Spalten automatisch mit.
@@ -24,6 +30,7 @@ import uno
 import unohelper
 from com.sun.star.task import XJob, XJobExecutor
 from com.sun.star.util import XChangesListener
+from com.sun.star.view import XSelectionChangeListener
 from com.sun.star.ui import XContextMenuInterceptor
 from com.sun.star.awt import XActionListener
 from com.sun.star.ui.ContextMenuInterceptorAction import EXECUTE_MODIFIED, IGNORED
@@ -286,6 +293,201 @@ class _Kontextmenue(unohelper.Base, XContextMenuInterceptor):
 
 
 # ============================================================
+#  Writer: Textumstellung und Namen grossschreiben
+# ============================================================
+def _absatz_am_cursor(doc):
+    """Absatz (com.sun.star.text.Paragraph), in dem die Auswahl beginnt."""
+    vc = doc.CurrentController.ViewCursor
+    tc = vc.Text.createTextCursorByRange(vc.getStart())
+    en = tc.createEnumeration()
+    if en.hasMoreElements():
+        p = en.nextElement()
+        if p.supportsService("com.sun.star.text.Paragraph"):
+            return p
+    return None
+
+
+def _absatz_aendern(doc, absatz, jetzt, neu, titel):
+    """Nur die geaenderten Stellen ersetzen - Formatierungen bleiben erhalten."""
+    ops = difflib.SequenceMatcher(None, jetzt, neu, autojunk=False).get_opcodes()
+    um = doc.UndoManager
+    um.enterUndoContext(titel)
+    try:
+        for op, i1, i2, j1, j2 in reversed(ops):
+            if op == "equal":
+                continue
+            c = absatz.Text.createTextCursorByRange(absatz.getStart())
+            c.goRight(i1, False)
+            c.goRight(i2 - i1, True)
+            c.setString(neu[j1:j2])
+    finally:
+        um.leaveUndoContext()
+
+
+def _ganzes_wort(text, i1, i2):
+    """Liegt text[i1:i2] (ohne Rand-Leerzeichen) zwischen Leerzeichen/Raendern?"""
+    kern = text[i1:i2].strip()
+    if not kern:
+        return False
+    p = text.find(kern, i1)
+    vorher = text[p - 1] if p > 0 else " "
+    nachher = text[p + len(kern)] if p + len(kern) < len(text) else " "
+    return vorher.isspace() and nachher.isspace()
+
+
+def einfuegung_auffuellen(text, j1, j2):
+    """Eingefuegtes Wort text[j1:j2] bekommt ein Leerzeichen zu den Nachbarn."""
+    kern = text[j1:j2].strip()
+    links, rechts = text[:j1].rstrip(" ") if text[j1:j2].startswith(" ") else text[:j1], text[j2:]
+    if links and not links[-1].isspace():
+        links += " "
+    if rechts and not rechts[0].isspace() and rechts[0] not in ".,;:!?)]}»“\"'":
+        rechts = " " + rechts
+    return links + kern + rechts
+
+
+def _gleicher_absatz(a, b):
+    try:
+        return a.Text.compareRegionStarts(a, b) == 0 and a.Text.compareRegionEnds(a, b) == 0
+    except Exception:
+        return False
+
+
+class _WriterBeobachter(unohelper.Base, XSelectionChangeListener):
+    """Merkt sich den Absatz an der Auswahl und vergleicht ihn bei der naechsten
+    Auswahl-Aenderung:
+      * Woerter innerhalb des Absatzes umgestellt (Ziehen mit der Maus)
+        -> Leerzeichen korrigieren
+      * ganzes Wort ausgeschnitten -> merken; wird es spaeter eingefuegt
+        (Strg+V), werden die Leerzeichen an beiden Stellen korrigiert."""
+    def __init__(self, doc):
+        self.doc = doc
+        self.absatz = None
+        self.alt = None
+        self.schnitt = None          # (Absatz, Text vor dem Ausschneiden, Wort)
+        self.beschaeftigt = False
+
+    def selectionChanged(self, ereignis):
+        if self.beschaeftigt:
+            return
+        self.beschaeftigt = True
+        try:
+            self._pruefen()
+            self._merken()
+        except Exception:
+            self.absatz = None
+        finally:
+            self.beschaeftigt = False
+
+    def _pruefen(self):
+        if self.absatz is None or self.alt is None:
+            return
+        try:
+            jetzt = self.absatz.getString()
+        except Exception:
+            self.absatz = None
+            return
+        alt = self.alt
+        if jetzt == alt:
+            return
+        # 1. Umstellung innerhalb des Absatzes (Ziehen mit der Maus)
+        neu = verschiebung_reparieren(alt, jetzt)
+        if neu != jetzt:
+            self.schnitt = None
+            _absatz_aendern(self.doc, self.absatz, jetzt, neu, "Leerzeichen anpassen")
+            return
+        ops = [o for o in difflib.SequenceMatcher(None, alt, jetzt, autojunk=False).get_opcodes()
+               if o[0] != "equal"]
+        if len(ops) != 1:
+            self.schnitt = None
+            return
+        op, i1, i2, j1, j2 = ops[0]
+        # 2. ganzes Wort ausgeschnitten: merken, fuehrendes Leerzeichen entfernen
+        if op == "delete" and _ganzes_wort(alt, i1, i2):
+            self.schnitt = (self.absatz, alt, alt[i1:i2].strip())
+            if j1 == 0:
+                ziel = jetzt.lstrip(" ")                       # Leerzeichen am Absatzanfang
+            elif jetzt[j1 - 1:j1 + 1] == "  ":
+                ziel = jetzt[:j1] + jetzt[j1 + 1:]             # doppeltes Leerzeichen
+            else:
+                ziel = jetzt
+            if ziel != jetzt and jetzt.strip():
+                _absatz_aendern(self.doc, self.absatz, jetzt, ziel, "Leerzeichen anpassen")
+            return
+        # 3. das ausgeschnittene Wort wird wieder eingefuegt
+        if op == "insert" and self.schnitt and jetzt[j1:j2].strip() == self.schnitt[2]:
+            quelle, vorher, wort = self.schnitt
+            self.schnitt = None
+            if _gleicher_absatz(quelle, self.absatz):
+                neu = verschiebung_reparieren(vorher, jetzt)
+            else:
+                neu = einfuegung_auffuellen(jetzt, j1, j2)
+            if neu != jetzt:
+                _absatz_aendern(self.doc, self.absatz, jetzt, neu, "Leerzeichen anpassen")
+            return
+        if op != "insert":
+            self.schnitt = None
+
+    def _merken(self):
+        self.absatz = _absatz_am_cursor(self.doc)
+        self.alt = self.absatz.getString() if self.absatz is not None else None
+
+    def disposing(self, ereignis):
+        pass
+
+
+def _textbereiche(auswahl):
+    """Markierte Textbereiche (ohne leere Auswahl)."""
+    try:
+        if not auswahl.supportsService("com.sun.star.text.TextRanges"):
+            return []
+        return [auswahl.getByIndex(i) for i in range(auswahl.Count)
+                if auswahl.getByIndex(i).getString()]
+    except Exception:
+        return []
+
+
+class _WriterKontextmenue(unohelper.Base, XContextMenuInterceptor):
+    def notifyContextMenuExecute(self, ereignis):
+        try:
+            if not _textbereiche(ereignis.Selection.getSelection()):
+                return IGNORED
+            menue = ereignis.ActionTriggerContainer
+            e = menue.createInstance("com.sun.star.ui.ActionTrigger")
+            e.setPropertyValue("Text", "Namen großschreiben")
+            e.setPropertyValue("CommandURL", _befehl("namen"))
+            menue.insertByIndex(0, e)
+            t = menue.createInstance("com.sun.star.ui.ActionTriggerSeparator")
+            t.setPropertyValue("SeparatorType", 0)
+            menue.insertByIndex(1, t)
+            return EXECUTE_MODIFIED
+        except Exception:
+            return IGNORED
+
+
+def _namen_grossschreiben(doc):
+    """Nur einzelne Buchstaben gross machen - Formatierungen bleiben erhalten."""
+    bereiche = _textbereiche(doc.CurrentController.Selection)
+    if not bereiche:
+        return
+    um = doc.UndoManager
+    um.enterUndoContext("Namen großschreiben")
+    try:
+        for b in bereiche:
+            alt = b.getString()
+            neu = gross_schreiben(alt)
+            # von hinten nach vorne, damit der Anfang des Bereichs nicht verrutscht
+            for i, (x, y) in reversed(list(enumerate(zip(alt, neu)))):
+                if x != y:
+                    c = b.Text.createTextCursorByRange(b.getStart())
+                    c.goRight(i, False)
+                    c.goRight(1, True)
+                    c.setString(y)
+    finally:
+        um.leaveUndoContext()
+
+
+# ============================================================
 #  Einrichten je Dokument / Fenster
 # ============================================================
 _controller = []        # (controller, interceptor) - Referenzen festhalten
@@ -293,7 +495,12 @@ _dokumente = {}         # RuntimeUID -> (doc, listener)
 
 
 def _einrichten(doc):
-    if doc is None or not doc.supportsService("com.sun.star.sheet.SpreadsheetDocument"):
+    if doc is None:
+        return
+    if doc.supportsService("com.sun.star.text.TextDocument"):
+        _einrichten_writer(doc)
+        return
+    if not doc.supportsService("com.sun.star.sheet.SpreadsheetDocument"):
         return
     uid = doc.RuntimeUID
     if uid not in _dokumente:
@@ -306,6 +513,21 @@ def _einrichten(doc):
         k = _Kontextmenue(doc)
         ctrl.registerContextMenuInterceptor(k)
         _controller.append((ctrl, k))
+
+
+def _einrichten_writer(doc):
+    ctrl = doc.CurrentController
+    if ctrl is None or any(c == ctrl for c, _ in _controller):
+        return
+    b = _WriterBeobachter(doc)
+    ctrl.addSelectionChangeListener(b)
+    k = _WriterKontextmenue()
+    ctrl.registerContextMenuInterceptor(k)
+    _controller.append((ctrl, (b, k)))
+    try:
+        b._merken()
+    except Exception:
+        pass
 
 
 class Job(unohelper.Base, XJob):
@@ -337,7 +559,12 @@ class Befehl(unohelper.Base, XJobExecutor):
             desktop = self.ctx.ServiceManager.createInstanceWithContext(
                 "com.sun.star.frame.Desktop", self.ctx)
             doc = desktop.getCurrentComponent()
-            if doc is None or not doc.supportsService("com.sun.star.sheet.SpreadsheetDocument"):
+            if doc is None:
+                return
+            if was == "namen" and doc.supportsService("com.sun.star.text.TextDocument"):
+                _namen_grossschreiben(doc)
+                return
+            if not doc.supportsService("com.sun.star.sheet.SpreadsheetDocument"):
                 return
             {"vertauschen": self.vertauschen, "auswahl": self.auswahl,
              "bereich_an": self.bereich_an, "bereich_aus": self.bereich_aus}[was](doc)

@@ -1,7 +1,8 @@
-# Eingabehilfen für LibreOffice Calc
+# Eingabehilfen für LibreOffice Calc und Writer
 
-A LibreOffice extension that makes typing data into **Calc** faster. Once installed, it works in **every** spreadsheet,
-without macros inside the documents and without the macro security prompt.
+A LibreOffice extension that makes typing and rearranging text in **Calc** and **Writer** faster. Once installed,
+it works in **every** spreadsheet and text document, without macros inside the documents and without the macro
+security prompt.
 
 *Deutsche Kurzbeschreibung weiter unten.*
 
@@ -31,6 +32,19 @@ without macros inside the documents and without the macro security prompt.
 - **Tidy spaces**: `Graben9` → `Graben 9`, double spaces and spaces at the start/end are removed.
 - The selection list shows **only the entries of this area**.
 
+**In every Writer document**
+
+- **Smart spacing when moving words** inside a paragraph – reliably, also at the start and the end of a
+  paragraph and no matter how the words were selected (double-click, mouse, keyboard):
+  `9 Am Graben` → drag `9` to the end → `Am Graben 9`, cut `Am` from `Graben Am` and paste it at the
+  start → `Am Graben`. Writer's own smart spacing fails in these cases
+  ([tdf#174809](https://bugs.documentfoundation.org/show_bug.cgi?id=174809)).
+  Cut and paste into another paragraph also gets the spaces right. Normal typing, Backspace and
+  Ctrl+Backspace are not touched.
+- **Capital first letters for names**: select text, right-click → *Namen großschreiben*
+  (`thomas mann und ursula von der leyen` → `Thomas Mann und Ursula von der Leyen`).
+  Only single letters are changed, so formatting stays as it is; **Ctrl+Z** undoes it in one step.
+
 Input areas are ordinary named ranges `Eingabebereich_1`, `Eingabebereich_2`, … (see
 **Sheet › Named Ranges and Expressions › Manage**). They are saved with the document, move along when
 rows or columns are inserted, and can be removed with right-click → *Eingabebereich aufheben*.
@@ -53,11 +67,13 @@ UNO modules that come with LibreOffice.
 2. In LibreOffice: **Tools › Extension Manager › Add…** and select the file.
 3. Restart LibreOffice.
 
-To uninstall, remove *Eingabehilfen für Calc* in the Extension Manager.
+To uninstall, remove *Eingabehilfen für Calc und Writer* in the Extension Manager.
 
 ## Notes
 
-- The corrections happen when you confirm the cell with **Enter**, because Calc reports a change only then.
+- In Calc the corrections happen when you confirm the cell with **Enter**, because Calc reports a change only then.
+- In Writer, moves *between* paragraphs are fixed for cut and paste; dragging words with the mouse is fixed
+  within one paragraph.
 - Every automatic correction is a separate step and can be undone with **Ctrl+Z**.
 - The menu entries are in German.
 
@@ -75,7 +91,7 @@ The whole logic is in [`src/eingabehilfen.py`](src/eingabehilfen.py).
 
 ## Deutsch
 
-Erweiterung für LibreOffice Calc, die die Dateneingabe beschleunigt:
+Erweiterung für LibreOffice Calc und Writer, die Eingabe und Umstellen von Text beschleunigt:
 
 - **Textumstellung:** In einer Zelle verschobene Wörter bekommen automatisch Leerzeichen
   (`9 Am Graben` → „9“ ans Ende ziehen → `Am Graben 9`).
@@ -84,6 +100,9 @@ Erweiterung für LibreOffice Calc, die die Dateneingabe beschleunigt:
 - **Rechtsklick → „Als Eingabebereich festlegen“:** dort zusätzlich große Anfangsbuchstaben
   (`von der leyen` → `von der Leyen`, `McDonald` bleibt) und Leerzeichen-Korrektur; die Auswahlliste
   zeigt nur die Einträge dieses Bereichs.
+- **Writer – Textumstellung:** innerhalb eines Absatzes verschobene Wörter bekommen immer die richtigen
+  Leerzeichen, auch am Absatzanfang und -ende und egal, wie markiert wurde.
+- **Writer – Rechtsklick → „Namen großschreiben“** für markierten Text.
 
 Installation: `Eingabehilfen.oxt` aus dem [aktuellen Release](https://github.com/HeinzBundschuh/libreoffice-eingabehilfen/releases/latest) herunterladen → **Extras › Extension Manager › Hinzufügen…** → LibreOffice neu starten.
 

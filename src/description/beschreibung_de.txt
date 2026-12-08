@@ -1,6 +1,8 @@
-Eingabehilfen für LibreOffice Calc:
+Eingabehilfen für LibreOffice Calc und Writer:
 - Textumstellung: verschobene Wörter bekommen automatisch Leerzeichen ("9 Am Graben" -> "Am Graben 9")
 - Rechtsklick -> "Eingaben vertauschen" (zwei Zellen mit Strg+Klick markieren)
 - Rechtsklick -> "Auswahlliste (alle Einträge)..." mit allen Texten des Blatts
 - Rechtsklick -> "Als Eingabebereich festlegen": dort zusätzlich große Anfangsbuchstaben
   ("von der leyen" -> "von der Leyen", "McDonald" bleibt) und Leerzeichen-Korrektur.
+- Writer: Textumstellung mit richtigen Leerzeichen, auch am Absatzanfang und -ende
+- Writer: Rechtsklick -> "Namen großschreiben" für markierten Text

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 – 2026-12-08
+
+- **Writer support**: smart spacing when words are moved inside a paragraph – by drag and drop or
+  cut and paste, also at the start and end of a paragraph and independent of how the words were selected
+  (Writer's own smart spacing fails there, see tdf#174809); cut and paste into another paragraph
+  gets the spaces right too
+- Writer: context menu *Namen großschreiben* for selected text (keeps formatting, one undo step)
+
 ## 1.0.0 – 2026-12-07
 
 First release.
