@@ -7,6 +7,8 @@
   (Writer's own smart spacing fails there, see tdf#174809); cut and paste into another paragraph
   gets the spaces right too
 - Writer: context menu *Namen großschreiben* for selected text (keeps formatting, one undo step)
+- Update check: LibreOffice's Extension Manager now finds new versions on GitHub
+  (*Check for Updates*); `update.xml` in the repository announces the current version
 
 ## 1.0.0 – 2026-12-07
 
