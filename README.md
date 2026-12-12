@@ -69,6 +69,12 @@ UNO modules that come with LibreOffice.
 
 To uninstall, remove *Eingabehilfen für Calc und Writer* in the Extension Manager.
 
+### Updates
+
+From version 1.1.0 on, LibreOffice finds new versions by itself: **Tools › Extension Manager ›
+Check for Updates** (or automatically, if LibreOffice's online update check is switched on).
+Version 1.0.0 does not have this yet – please install 1.1.0 once by hand.
+
 ## Notes
 
 - In Calc the corrections happen when you confirm the cell with **Enter**, because Calc reports a change only then.
@@ -86,6 +92,13 @@ python build_oxt.py
 ```
 
 The whole logic is in [`src/eingabehilfen.py`](src/eingabehilfen.py).
+
+### Publishing a new version
+
+1. Raise the version in `src/description.xml`, add an entry to `CHANGELOG.md`, run `python build_oxt.py`.
+2. Create the GitHub release and attach `Eingabehilfen.oxt` (always with exactly this file name).
+3. Only then raise the version in [`update.xml`](update.xml) to the same number and push it –
+   that is what tells installed copies that an update is available.
 
 ---
 
@@ -105,6 +118,9 @@ Erweiterung für LibreOffice Calc und Writer, die Eingabe und Umstellen von Text
 - **Writer – Rechtsklick → „Namen großschreiben“** für markierten Text.
 
 Installation: `Eingabehilfen.oxt` aus dem [aktuellen Release](https://github.com/HeinzBundschuh/libreoffice-eingabehilfen/releases/latest) herunterladen → **Extras › Extension Manager › Hinzufügen…** → LibreOffice neu starten.
+
+Updates: ab Version 1.1.0 findet LibreOffice neue Versionen selbst – **Extras › Extension Manager ›
+Nach Updates suchen**. Version 1.0.0 kann das noch nicht; bitte einmal 1.1.0 von Hand installieren.
 
 ## License
 

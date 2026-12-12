@@ -14,6 +14,9 @@
   <extension-description>
     <src lang="de" xlink:href="description/beschreibung_de.txt"/>
   </extension-description>
+  <update-information>
+    <src xlink:href="https://raw.githubusercontent.com/HeinzBundschuh/libreoffice-eingabehilfen/main/update.xml"/>
+  </update-information>
   <dependencies>
     <l:LibreOffice-minimal-version xmlns:l="http://libreoffice.org/extensions/description/2011" value="7.0" d:name="LibreOffice 7.0"/>
   </dependencies>
