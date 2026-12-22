@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1 – 2026-12-22
+
+- Update check: LibreOffice's Extension Manager now finds new versions on GitHub
+  (*Check for Updates*); `update.xml` in the repository announces the current version
+
 ## 1.2.0 – 2026-12-21
 
 - **Input mode** for Calc: right-click → *Eingabemodus ein* turns the sheet pale and leaves only the
