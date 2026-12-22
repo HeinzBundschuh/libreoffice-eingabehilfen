@@ -20,6 +20,10 @@ In jedem Writer-Dokument:
     egal, wie es markiert wurde ("9 Am Graben" -> "Am Graben 9").
   * Rechtsklick auf markierten Text -> "Namen grossschreiben".
 
+Eingabemodus (Calc, Rechtsklick -> "Eingabemodus ein"/"aus"): das Blatt wird blass,
+nur die Eingabezellen der Eingabebereiche bleiben kraeftig und sind als einzige
+beschreibbar; Formeln sind gesperrt. Tab springt von Eingabezelle zu Eingabezelle.
+
 Eingabebereiche sind benannte Bereiche "Eingabebereich_1", "Eingabebereich_2" ...
 (sichtbar unter Blatt -> Benannte Bereiche -> Verwalten) und wandern beim Einfuegen
 von Zeilen/Spalten automatisch mit.
@@ -274,10 +278,16 @@ class _Kontextmenue(unohelper.Base, XContextMenuInterceptor):
             if len(zellen) == 2:
                 eintraege.append(("Eingaben vertauschen", _befehl("vertauschen")))
             eintraege.append(("Auswahlliste (alle Einträge)...", _befehl("auswahl")))
-            if _bereich_von(self.doc, zellen[0]):
-                eintraege.append(("Eingabebereich aufheben", _befehl("bereich_aus")))
-            elif len(zellen) > 1 and not auswahl.supportsService("com.sun.star.sheet.SheetCellRanges"):
-                eintraege.append(("Als Eingabebereich festlegen", _befehl("bereich_an")))
+            blatt = zellen[0].Spreadsheet
+            if _eingabemodus_aktiv(blatt):
+                eintraege.append(("Eingabemodus aus", _befehl("modus_aus")))
+            else:
+                if _bereiche_auf_blatt(self.doc, blatt):
+                    eintraege.append(("Eingabemodus ein", _befehl("modus_an")))
+                if _bereich_von(self.doc, zellen[0]):
+                    eintraege.append(("Eingabebereich aufheben", _befehl("bereich_aus")))
+                elif len(zellen) > 1 and not auswahl.supportsService("com.sun.star.sheet.SheetCellRanges"):
+                    eintraege.append(("Als Eingabebereich festlegen", _befehl("bereich_an")))
             menue = ereignis.ActionTriggerContainer
             for i, (text, url) in enumerate(eintraege):
                 e = menue.createInstance("com.sun.star.ui.ActionTrigger")
@@ -290,6 +300,179 @@ class _Kontextmenue(unohelper.Base, XContextMenuInterceptor):
             return EXECUTE_MODIFIED
         except Exception:
             return IGNORED
+
+
+# ============================================================
+#  Eingabemodus: Blatt blass, nur die Eingabezellen sind frei
+# ============================================================
+MODUS_FORM = "Eingabemodus_"
+BLASS_DURCHSICHT = 25          # Prozent Durchsicht der weissen Abdeckung (0 = deckend)
+
+
+def _bereiche_auf_blatt(doc, blatt):
+    idx = blatt.RangeAddress.Sheet
+    return [b for _, b in _eingabebereiche(doc) if b.Sheet == idx]
+
+
+def _modus_formen(blatt):
+    dp = blatt.DrawPage
+    return [dp.getByIndex(i) for i in range(dp.Count)
+            if dp.getByIndex(i).Name.startswith(MODUS_FORM)]
+
+
+def _eingabemodus_aktiv(blatt):
+    try:
+        return bool(_modus_formen(blatt))
+    except Exception:
+        return False
+
+
+def _meldung(ctx, doc, text):
+    try:
+        fenster = doc.CurrentController.Frame.ContainerWindow
+        from com.sun.star.awt.MessageBoxType import INFOBOX
+        fenster.Toolkit.createMessageBox(fenster, INFOBOX, 1, "Eingabemodus", text).execute()
+    except Exception:
+        pass
+
+
+def _weisses_bild(ctx):
+    """1x1-Pixel weisses PNG als Grafik (Bilder lassen sich - anders als Rechtecke -
+    nicht versehentlich mit Text beschreiben)."""
+    import zlib, struct
+    def block(art, daten):
+        return (struct.pack(">I", len(daten)) + art + daten
+                + struct.pack(">I", zlib.crc32(art + daten) & 0xFFFFFFFF))
+    png = (b"\x89PNG\r\n\x1a\n"
+           + block(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+           + block(b"IDAT", zlib.compress(b"\x00\xff\xff\xff"))
+           + block(b"IEND", b""))
+    smgr = ctx.ServiceManager
+    strom = smgr.createInstanceWithContext("com.sun.star.io.SequenceInputStream", ctx)
+    strom.initialize((uno.ByteSequence(png),))
+    from com.sun.star.beans import PropertyValue
+    pv = PropertyValue()
+    pv.Name, pv.Value = "InputStream", strom
+    return smgr.createInstanceWithContext(
+        "com.sun.star.graphic.GraphicProvider", ctx).queryGraphic((pv,))
+
+
+def _intervalle(zeilen_frei, von, bis):
+    """Zeilen von..bis, die NICHT frei sind, als [(start, ende)]."""
+    erg, start = [], None
+    for r in range(von, bis + 1):
+        if r in zeilen_frei:
+            if start is not None:
+                erg.append((start, r - 1))
+                start = None
+        elif start is None:
+            start = r
+    if start is not None:
+        erg.append((start, bis))
+    return erg
+
+
+def eingabemodus_ein(ctx, doc):
+    blatt = doc.CurrentController.ActiveSheet
+    bereiche = _bereiche_auf_blatt(doc, blatt)
+    if not bereiche:
+        _meldung(ctx, doc, "Auf diesem Blatt gibt es keinen Eingabebereich.\n"
+                           "Bereich markieren -> Rechtsklick -> Als Eingabebereich festlegen.")
+        return
+    if blatt.isProtected():
+        _meldung(ctx, doc, "Das Blatt ist bereits geschützt.\n"
+                           "Bitte zuerst den Blattschutz aufheben (Extras -> Blatt schützen).")
+        return
+    # freie Zellen: leer oder feste Werte in den Eingabebereichen (Formeln bleiben gesperrt)
+    frei = {}                                    # Spalte -> Menge der Zeilen
+    for b in bereiche:
+        teil = blatt.getCellRangeByPosition(b.StartColumn, b.StartRow, b.EndColumn, b.EndRow)
+        formeln = teil.FormulaArray
+        for r in range(b.EndRow - b.StartRow + 1):
+            for c in range(b.EndColumn - b.StartColumn + 1):
+                if not str(formeln[r][c]).startswith("="):
+                    frei.setdefault(b.StartColumn + c, set()).add(b.StartRow + r)
+    cur = blatt.createCursor()
+    cur.gotoEndOfUsedArea(False)
+    ende = cur.RangeAddress
+    letzte_zeile = max([ende.EndRow] + [b.EndRow for b in bereiche])
+    letzte_spalte = max([ende.EndColumn] + [b.EndColumn for b in bereiche])
+
+    um = doc.UndoManager
+    um.lock()                                    # Umschalten soll nicht im Rueckgaengig landen
+    try:
+        # 1. Zellschutz: freie Zellen entsperren, Blatt schuetzen
+        for c, zeilen in frei.items():
+            for r in zeilen:
+                z = blatt.getCellByPosition(c, r)
+                cp = z.CellProtection
+                cp.IsLocked = False
+                z.CellProtection = cp
+        # 2. blasse Abdeckung: weisses, halb durchsichtiges Bild ueber allem anderen
+        gruppen = []                             # [(spalte_von, spalte_bis, intervalle)]
+        for c in range(letzte_spalte + 1):
+            iv = _intervalle(frei.get(c, set()), 0, letzte_zeile)
+            if gruppen and gruppen[-1][2] == iv and gruppen[-1][1] == c - 1:
+                gruppen[-1] = (gruppen[-1][0], c, iv)
+            else:
+                gruppen.append((c, c, iv))
+        dp = blatt.DrawPage
+        bild = _weisses_bild(ctx)
+        n = 0
+        for c1, c2, iv in gruppen:
+            for r1, r2 in iv:
+                links_oben = blatt.getCellByPosition(c1, r1).Position
+                rechts_unten = blatt.getCellByPosition(c2, r2)
+                p2, g2 = rechts_unten.Position, rechts_unten.Size
+                form = doc.createInstance("com.sun.star.drawing.GraphicObjectShape")
+                dp.add(form)
+                form.Position = links_oben
+                groesse = uno.createUnoStruct("com.sun.star.awt.Size")
+                groesse.Width = p2.X + g2.Width - links_oben.X
+                groesse.Height = p2.Y + g2.Height - links_oben.Y
+                form.Size = groesse
+                n += 1
+                form.Name = MODUS_FORM + str(n)
+                form.Graphic = bild
+                form.Transparency = BLASS_DURCHSICHT
+                form.Printable = False
+                form.MoveProtect = True
+                form.SizeProtect = True
+        blatt.protect("")
+    finally:
+        um.unlock()
+    # Cursor in die erste freie leere Zelle setzen
+    try:
+        for b in bereiche:
+            for r in range(b.StartRow, b.EndRow + 1):
+                z = blatt.getCellByPosition(b.StartColumn, r)
+                if r in frei.get(b.StartColumn, ()) and z.Type == EMPTY:
+                    doc.CurrentController.select(z)
+                    return
+    except Exception:
+        pass
+
+
+def eingabemodus_aus(doc):
+    blatt = doc.CurrentController.ActiveSheet
+    um = doc.UndoManager
+    um.lock()
+    try:
+        if blatt.isProtected():
+            try:
+                blatt.unprotect("")
+            except Exception:
+                pass                             # mit Passwort geschuetzt: nicht unser Schutz
+        dp = blatt.DrawPage
+        for f in _modus_formen(blatt):
+            dp.remove(f)
+        for b in _bereiche_auf_blatt(doc, blatt):
+            teil = blatt.getCellRangeByPosition(b.StartColumn, b.StartRow, b.EndColumn, b.EndRow)
+            cp = teil.CellProtection
+            cp.IsLocked = True
+            teil.CellProtection = cp
+    finally:
+        um.unlock()
 
 
 # ============================================================
@@ -566,7 +749,9 @@ class Befehl(unohelper.Base, XJobExecutor):
                 return
             if not doc.supportsService("com.sun.star.sheet.SpreadsheetDocument"):
                 return
-            {"vertauschen": self.vertauschen, "auswahl": self.auswahl,
+            {"modus_an": lambda d: eingabemodus_ein(self.ctx, d),
+             "modus_aus": lambda d: eingabemodus_aus(d),
+             "vertauschen": self.vertauschen, "auswahl": self.auswahl,
              "bereich_an": self.bereich_an, "bereich_aus": self.bereich_aus}[was](doc)
         except Exception:
             pass

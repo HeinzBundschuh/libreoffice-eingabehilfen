@@ -31,6 +31,11 @@ security prompt.
   E-mail addresses and links are left alone.
 - **Tidy spaces**: `Graben9` → `Graben 9`, double spaces and spaces at the start/end are removed.
 - The selection list shows **only the entries of this area**.
+- **Input mode** (right-click → *Eingabemodus ein*): the whole sheet turns pale and only the free cells
+  of the input areas stay bright – so you see at once where new data goes. Formulas and everything
+  outside the input areas are locked (sheet protection without password), **Tab** jumps from one input
+  cell to the next, and the cursor starts at the first empty input cell. Right-click → *Eingabemodus aus*
+  brings the sheet back to normal. The pale layer is not printed.
 
 **In every Writer document**
 
@@ -71,9 +76,9 @@ To uninstall, remove *Eingabehilfen für Calc und Writer* in the Extension Manag
 
 ### Updates
 
-From version 1.1.0 on, LibreOffice finds new versions by itself: **Tools › Extension Manager ›
+From version 1.2.1 on, LibreOffice finds new versions by itself: **Tools › Extension Manager ›
 Check for Updates** (or automatically, if LibreOffice's online update check is switched on).
-Version 1.0.0 does not have this yet – please install 1.1.0 once by hand.
+Older versions do not have this yet – please install 1.2.1 once by hand.
 
 ## Notes
 
@@ -113,14 +118,17 @@ Erweiterung für LibreOffice Calc und Writer, die Eingabe und Umstellen von Text
 - **Rechtsklick → „Als Eingabebereich festlegen“:** dort zusätzlich große Anfangsbuchstaben
   (`von der leyen` → `von der Leyen`, `McDonald` bleibt) und Leerzeichen-Korrektur; die Auswahlliste
   zeigt nur die Einträge dieses Bereichs.
+- **Rechtsklick → „Eingabemodus ein“:** das Blatt wird blass, nur die freien Zellen der
+  Eingabebereiche bleiben kräftig und beschreibbar, Formeln sind geschützt; „Eingabemodus aus“
+  stellt alles wieder her.
 - **Writer – Textumstellung:** innerhalb eines Absatzes verschobene Wörter bekommen immer die richtigen
   Leerzeichen, auch am Absatzanfang und -ende und egal, wie markiert wurde.
 - **Writer – Rechtsklick → „Namen großschreiben“** für markierten Text.
 
 Installation: `Eingabehilfen.oxt` aus dem [aktuellen Release](https://github.com/HeinzBundschuh/libreoffice-eingabehilfen/releases/latest) herunterladen → **Extras › Extension Manager › Hinzufügen…** → LibreOffice neu starten.
 
-Updates: ab Version 1.1.0 findet LibreOffice neue Versionen selbst – **Extras › Extension Manager ›
-Nach Updates suchen**. Version 1.0.0 kann das noch nicht; bitte einmal 1.1.0 von Hand installieren.
+Updates: ab Version 1.2.1 findet LibreOffice neue Versionen selbst – **Extras › Extension Manager ›
+Nach Updates suchen**. Ältere Versionen können das noch nicht; bitte einmal 1.2.1 von Hand installieren.
 
 ## License
 

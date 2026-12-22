@@ -5,7 +5,7 @@
 <description xmlns="http://openoffice.org/extensions/update/2006"
              xmlns:xlink="http://www.w3.org/1999/xlink">
   <identifier value="at.heinz.eingabehilfen"/>
-  <version value="1.1.0"/>
+  <version value="1.2.1"/>
   <update-download>
     <src xlink:href="https://github.com/HeinzBundschuh/libreoffice-eingabehilfen/releases/latest/download/Eingabehilfen.oxt"/>
   </update-download>
